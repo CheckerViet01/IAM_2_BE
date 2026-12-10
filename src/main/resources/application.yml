@@ -38,6 +38,7 @@ spring:
         jwt:
           issuer-uri: http://localhost:8180/realms/iam-realm
           jwk-set-uri: http://localhost:8180/realms/iam-realm/protocol/openid-connect/certs
+          # để Spring tải bộ public key từ Keycloak để xác thực JWT token
 
 # ===================================================================
 # APPLICATION CONFIGURATION: DUAL-IDP (KEYCLOAK / SELF)

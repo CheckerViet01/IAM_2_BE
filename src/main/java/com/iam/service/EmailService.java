@@ -1,32 +1,34 @@
-package com.iam.service;
+package com.iam.service; // Package chứa các lớp nghiệp vụ
 
-import jakarta.mail.internet.MimeMessage;
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.mail.javamail.JavaMailSender;
-import org.springframework.mail.javamail.MimeMessageHelper;
-import org.springframework.stereotype.Service;
+import jakarta.mail.internet.MimeMessage; // Đối tượng email hỗ trợ HTML
+import lombok.RequiredArgsConstructor; // Inject biến final
+import lombok.extern.slf4j.Slf4j; // Logger
+import org.springframework.beans.factory.annotation.Value; // Đọc cấu hình từ application.yml
+import org.springframework.mail.javamail.JavaMailSender; // Bộ gửi mail của Spring Boot
+import org.springframework.mail.javamail.MimeMessageHelper; // Hỗ trợ soạn nội dung HTML, UTF-8
+import org.springframework.stereotype.Service; // Đánh dấu Service Bean
 
-@Service
-@RequiredArgsConstructor
-@Slf4j
+@Service // Đăng ký Bean
+@RequiredArgsConstructor // Inject mailSender
+@Slf4j // Tạo biến log
 public class EmailService {
 
-    private final JavaMailSender mailSender;
+    private final JavaMailSender mailSender; // Đối tượng gửi email qua SMTP Gmail đã cấu hình trong application.yml
 
-    @Value("${spring.mail.username:hohoanluong2000k1@gmail.com}")
+    @Value("${spring.mail.username:hohoanluong2000k1@gmail.com}") // Địa chỉ email người gửi
     private String fromEmail;
 
+    // Gửi email chứa mã OTP 6 số dạng HTML (dùng chung cho 2FA và Quên mật khẩu)
     public void sendOtpEmail(String toEmail, String otpCode, String subject, String actionTitle, String actionDesc) {
         try {
-            MimeMessage message = mailSender.createMimeMessage();
-            MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
+            MimeMessage message = mailSender.createMimeMessage(); // Tạo bức thư mới
+            MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8"); // Hỗ trợ HTML & tiếng Việt UTF-8
 
-            helper.setFrom(fromEmail, "IAM System Security");
-            helper.setTo(toEmail);
-            helper.setSubject(subject);
+            helper.setFrom(fromEmail, "IAM System Security"); // Tên và email người gửi
+            helper.setTo(toEmail); // Email người nhận
+            helper.setSubject(subject); // Tiêu đề thư
 
+            // Mẫu giao diện HTML chứa mã OTP nổi bật
             String htmlContent = """
                 <!DOCTYPE html>
                 <html>
@@ -67,11 +69,11 @@ public class EmailService {
                 </html>
                 """.formatted(actionTitle, actionDesc, otpCode);
 
-            helper.setText(htmlContent, true);
-            mailSender.send(message);
-            log.info("Sent OTP email successfully to {}", toEmail);
+            helper.setText(htmlContent, true); // Đặt nội dung HTML (true = isHtml)
+            mailSender.send(message); // Thực hiện gửi email qua SMTP
+            log.info("Sent OTP email successfully to {}", toEmail); // Ghi log gửi thành công
         } catch (Exception e) {
-            log.error("Failed to send email to {}: {}", toEmail, e.getMessage(), e);
+            log.error("Failed to send email to {}: {}", toEmail, e.getMessage(), e); // Ghi log lỗi nếu gửi thất bại
             throw new RuntimeException("Gửi email thất bại: " + e.getMessage(), e);
         }
     }
