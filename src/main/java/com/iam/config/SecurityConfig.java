@@ -58,7 +58,10 @@ public class SecurityConfig {
                                 "/v3/api-docs/**",
                                 "/swagger-ui/**",
                                 "/swagger-ui.html",
-                                "/uploads/**"
+                                "/uploads/**",
+                                "/.well-known/**",
+                                "/actuator/**",
+                                "/internal/keycloak-events"
                         ).permitAll() // Cho phép tất cả mọi người truy cập các đường dẫn trên
                         .anyRequest().authenticated() // Mọi đường dẫn khác đều bắt buộc phải xác thực Token
                 );
