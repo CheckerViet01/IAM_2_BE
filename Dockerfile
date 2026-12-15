@@ -5,7 +5,7 @@ COPY iam-security-starter ./iam-security-starter
 RUN mvn -f iam-security-starter/pom.xml install -DskipTests -q
 COPY IAM_2_BE/pom.xml ./IAM_2_BE/pom.xml
 COPY IAM_2_BE/src ./IAM_2_BE/src
-RUN mvn -f IAM_2_BE/pom.xml package -DskipTests -q
+RUN mvn -f IAM_2_BE/pom.xml package -DskipTests -Djava.version=21 -q
 
 FROM eclipse-temurin:21-jre-alpine
 RUN addgroup -S appgroup && adduser -S appuser -G appgroup
