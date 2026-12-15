@@ -12,7 +12,7 @@ spring:
     driver-class-name: com.microsoft.sqlserver.jdbc.SQLServerDriver
 
   jpa:
-    hibernate:
+    hibernate: 
       ddl-auto: validate
     show-sql: false
     properties:
@@ -35,10 +35,12 @@ spring:
   security:
     oauth2:
       resourceserver:
-        jwt:
+        jwt: #dia chi dinh danh noi phat hanh token (issuer-uri) 
           issuer-uri: http://localhost:8180/realms/iam-realm
           jwk-set-uri: http://localhost:8180/realms/iam-realm/protocol/openid-connect/certs
-          # để Spring tải bộ public key từ Keycloak để xác thực JWT token
+          # • Đường dẫn API công khai của Keycloak chứa bộ Public Key (dạng JWKS).
+          # Spring Security tự động gọi link này để lấy Public Key về xác minh chữ ký của JWT mỗi khi có request gửi lên.
+
 
 # ===================================================================
 # APPLICATION CONFIGURATION: DUAL-IDP (KEYCLOAK / SELF)
@@ -53,7 +55,7 @@ app:
     admin-client-id: iam-admin-client
     admin-client-secret: gRteLWut1BX6oVkBSmZexeV5wf6IwNMg8GaUFv94fpvragDBBTM04gmThFU29J5uDzGduVeHhs9keWAhrWABJX
     login-page-url: http://localhost:8180/realms/iam-realm/protocol/openid-connect/auth?client_id=iam-frontend&response_type=token&redirect_uri=http://localhost:4200/&scope=openid%20profile%20email&prompt=login
-  jwt:
+  jwt:  #Chuỗi khóa bí mật dạng Hex (256-bit) dùng để ký và giải mã JWT bằng thuật toán đối xứng (như HS256).
     secret: 404E635266556A586E3272357538782F413F4428472B4B6250645367566B5970
     expiration: 3600000        # 1 giờ (ms)
     refresh-expiration: 604800000 # 7 ngày (ms)

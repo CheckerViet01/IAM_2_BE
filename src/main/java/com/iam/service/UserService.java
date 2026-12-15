@@ -44,13 +44,15 @@ public class UserService {
 
     public PageResponse<UserResponse> getUsers(String keyword, Pageable pageable) { // Lấy danh sách user có tìm kiếm và phân trang
         Page<User> page = userRepository.searchUsers(keyword, pageable); // Gọi JPQL tìm kiếm trong bảng users (tự lọc deleted = 0)
-        return PageResponse.from(page.map(this::mapToResponse)); // Chuyển từng User sang UserResponse rồi bọc trong PageResponse
-    }
+        return PageResponse.from(page.map(this::mapToResponse)); 
+        // duyệt từng entity user trong page , chuyển đổi thành userResponse ( ẩn đi những chi tiết chạy cảm như mk , vv )
+    } // from : lấy các thông tin cần thiết cho pageREspond • đóng gói vào cấu trúc JSON gọn gàng trả về cho API.
+
 
     public UserResponse getUserById(Long id) { // Xem chi tiết 1 user theo ID
         User user = userRepository.findById(id) // Tìm trong bảng users theo khóa chính id
                 .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND)); // Không thấy thì ném lỗi 404 USER_NOT_FOUND
-        return mapToResponse(user); // Chuyển sang DTO UserResponse và trả về
+        return mapToResponse(user); //copy các trường thông tin an toàn và  Chuyển sang đối tượng DTO UserResponse và trả về
     }
 
     @Transactional // Bọc trong transaction để rollback nếu có lỗi xảy ra
@@ -72,14 +74,15 @@ public class UserService {
             );
             authProvider = "KEYCLOAK"; // Đánh dấu nguồn xác thực là KEYCLOAK
         }
-
+        /// dùng set tự tự động bỏ các vai trò bị trùng lặp 
         Set<Role> roles = new HashSet<>(); // Khởi tạo tập vai trò sẽ gán cho user
-        Set<String> inputRoles = request.getEffectiveRoleCodes(); // Lấy danh sách mã vai trò từ request
+        Set<String> inputRoles = request.getEffectiveRoleCodes(); // Lấy danh sách mã vai trò từ request ví dụ: ["USER", "ADMIN"] hoặc ["ROLE_USER"]
         if (inputRoles != null && !inputRoles.isEmpty()) { // Nếu Admin có chọn vai trò
-            Set<String> normalized = new HashSet<>(inputRoles); // Tạo bản sao để chuẩn hóa
+            Set<String> normalized = new HashSet<>(inputRoles); // Tạo 1 bản sao mới hashset từ inputRole , tránh làm thay đổi trực tiếp dữ liệu gốc trong request
             if (inputRoles.contains("ROLE_USER")) normalized.add("USER"); // Hỗ trợ cả mã ROLE_USER và USER
             if (inputRoles.contains("USER")) normalized.add("ROLE_USER"); // Hỗ trợ cả mã USER và ROLE_USER
             List<Role> roleList = roleRepository.findByCodeIn(normalized); // Tìm các Entity Role khớp trong DB
+            //lấy lên danh sách các Entity Role có cột code khớp với bất kỳ chuỗi nào trong tập normalized
             roles.addAll(roleList); // Thêm tất cả vai trò tìm được vào tập roles
         }
         if (roles.isEmpty()) { // Nếu không truyền hoặc không tìm thấy vai trò nào
@@ -173,10 +176,10 @@ public class UserService {
 
     @Transactional // Gán danh sách vai trò mới cho user (cập nhật bảng trung gian user_roles)
     public UserResponse assignRoles(Long id, AssignRolesRequest request) {
-        User user = userRepository.findById(id) // Tìm user theo id
+        User user = userRepository.findById(id) // Tìm user theo id ( tìm trong database)
                 .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND)); // Không thấy -> 404
 
-        List<Role> roles = roleRepository.findByCodeIn(request.getRoleCodes()); // Tìm các Entity Role theo danh sách mã code
+        List<Role> roles = roleRepository.findByCodeIn(request.getRoleCodes()); // requets.getrolecode là cái json mà người dùng nhập , json trả về controller và đổ vào đối tượng assignRoleReuqest
         user.setRoles(new HashSet<>(roles)); // Gán đè tập vai trò mới cho user
 
         User saved = userRepository.save(user); // Lưu xuống DB

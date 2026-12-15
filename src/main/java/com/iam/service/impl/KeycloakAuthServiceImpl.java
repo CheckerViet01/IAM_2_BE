@@ -27,6 +27,7 @@ import java.util.stream.Collectors; // Stream
 
 @Service // Đăng ký Bean Service
 @Primary // Bean mặc định được ưu tiên inject cho AuthService
+//nên khi bật Keycloak, toàn bộ lời gọi authService trong AuthController tự động chạy vào KeycloakAuthServiceImpl.
 @ConditionalOnProperty(name = "app.idp.provider", havingValue = "keycloak", matchIfMissing = true) // Kích hoạt khi app.idp.provider=keycloak
 @RequiredArgsConstructor // Inject toàn bộ biến final
 @Slf4j // Tạo biến log
@@ -157,7 +158,7 @@ public class KeycloakAuthServiceImpl implements AuthService {
                 request.getFullName()
         );
 
-        Set<Role> roles = new HashSet<>(); // Khởi tạo tập vai trò
+        Set<Role> roles = new HashSet<>(); // khởi tạo tập vai trò
         Optional<Role> defaultRole = roleRepository.findByCode("USER"); // Tìm vai trò mặc định "USER"
         defaultRole.ifPresent(roles::add); // Gán vai trò USER
 

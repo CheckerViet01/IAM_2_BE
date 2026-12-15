@@ -64,10 +64,23 @@ public class KeycloakAdminService {
         return realmResource.users(); // Trả về tài nguyên users để thao tác CRUD
     }
 
+    /**
+     * @param username
+     * @param email
+     * @param password
+     * @param fullName
+     * @return
+     */
     public String createUser(String username, String email, String password, String fullName) { // Tạo tài khoản mới trên Keycloak và trả về UUID
         try {
             UsersResource usersResource = getUsersResource(); // Lấy tài nguyên Users từ Keycloak
+            //UsersResource (thuộc package org.keycloak.admin.client.resource) ,
+            //là một giao diện gọi REST API từ xa sang server Keycloak.
+            //Khi bạn gọi bất kỳ hàm nào từ usersResource, thư viện keycloak-admin-client sẽ tự động dùng iam-admin-client và admin-client-secret để xin một Admin Access Token
+            //từ Keycloak (theo luồng Client Credentials), đính kèm vào Header và thực thi lệnh quản trị.
 
+            //gọi sang Keycloak Admin API để kiểm tra xem một tài khoản 
+            // ///có tên đăng nhập khớp chính xác với username đã tồn tại trên Keycloak hay chưa.
             List<UserRepresentation> existingByUsername = usersResource.searchByUsername(username, true); // Tìm chính xác username trên Keycloak
             if (!existingByUsername.isEmpty()) { // Nếu username đã tồn tại trên Keycloak
                 throw new AppException(ErrorCode.USER_EXISTED, "Tên đăng nhập đã tồn tại trên Keycloak: " + username); // Báo lỗi 409
@@ -91,9 +104,11 @@ public class KeycloakAdminService {
             }
 
             if (password != null && !password.isBlank()) { // Nếu có truyền mật khẩu
+                //, Keycloak Admin API không nhận trực tiếp một chuỗi String thô 
+                // mà bắt buộc phải gói thông tin đó vào đối tượng CredentialRepresentation (để serialize thành JSON gửi qua REST API).
                 CredentialRepresentation credential = new CredentialRepresentation(); // Tạo đối tượng thông tin xác thực
                 credential.setType(CredentialRepresentation.PASSWORD); // Loại xác thực là mật khẩu
-                credential.setValue(password); // Gán giá trị mật khẩu
+                credential.setValue(password); // Keycloak sẽ tự động băm/hash mật khẩu này theo cấu hình của Realm khi nhận được
                 credential.setTemporary(false); // false = mật khẩu vĩnh viễn, không bắt đổi khi đăng nhập lần đầu
                 user.setCredentials(Collections.singletonList(credential)); // Gắn mật khẩu vào UserRepresentation
             }
@@ -155,8 +170,10 @@ public class KeycloakAdminService {
     public void resetPassword(String keycloakId, String newPassword) { // Đặt lại mật khẩu mới trên Keycloak
         if (keycloakId == null || keycloakId.isBlank()) return; // Bỏ qua nếu không có keycloakId
         try {
+            ///một đối tượng đại diện cho endpoint API của một người dùng cụ thể trong một Realm (xác định thông qua userId hoặc keycloakId).\
+            /// cung cấp những phương thức để thực hiện thao tác trực tiếp lên user
             UsersResource usersResource = getUsersResource(); // Lấy UsersResource
-            CredentialRepresentation credential = new CredentialRepresentation(); // Tạo đối tượng credential mới
+            CredentialRepresentation credential = new CredentialRepresentation(); // 1 đối tượng đại diện cho xác thực người dùng của keylock
             credential.setType(CredentialRepresentation.PASSWORD); // Loại password
             credential.setValue(newPassword); // Gán mật khẩu mới
             credential.setTemporary(false); // Mật khẩu vĩnh viễn
@@ -251,14 +268,17 @@ public class KeycloakAdminService {
     public TokenResponse refreshKeycloakToken(String refreshToken) { // Làm mới Access Token từ Keycloak
         String tokenUrl = authServerUrl + "/realms/" + realm + "/protocol/openid-connect/token"; // URL token endpoint
 
-        HttpHeaders headers = new HttpHeaders(); // Tạo HTTP Headers
+        HttpHeaders headers = new HttpHeaders(); // Tạo HTTP Headers thiết lập kiểu dữ liệu gửi đi là application/x-www-for-urlencoded
         headers.setContentType(MediaType.APPLICATION_FORM_URLENCODED); // Định dạng form-urlencoded
-
-        MultiValueMap<String, String> map = new LinkedMultiValueMap<>(); // Tạo body form
-        map.add("grant_type", "refresh_token"); // Kiểu làm mới token
-        map.add("client_id", clientId); // Client ID
+  
+        //Cấu trúc Map đặc biệt của Spring (một key có thể chứa nhiều value),
+        //dùng chuẩn xác để RestTemplate tự động serialize dữ liệu thành dạng form (key1=val1&key2=val2).
+        MultiValueMap<String, String> map = new LinkedMultiValueMap<>(); // Đóng gói dữ liệu Form Body
+        map.add("grant_type", "refresh_token"); // báo cho keylock biết gọi API lần này là để làm mới token
+        map.add("client_id", clientId); //Truyền mã định danh của client (ví dụ: iam-frontend)
         map.add("refresh_token", refreshToken); // Chuỗi refresh_token cũ
 
+        
         HttpEntity<MultiValueMap<String, String>> request = new HttpEntity<>(map, headers); // Đóng gói request
 
         try {
@@ -268,11 +288,11 @@ public class KeycloakAdminService {
                 return TokenResponse.builder() // Trả về cặp token mới
                         .accessToken((String) body.get("access_token"))
                         .refreshToken((String) body.get("refresh_token"))
-                        .tokenType((String) body.get("token_type"))
+                        .tokenType((String) body.get("token_type")) // thường là bearer :...
                         .expiresIn(Long.valueOf(body.get("expires_in").toString()))
                         .build();
             }
-            throw new AppException(ErrorCode.TOKEN_INVALID); // Lỗi token
+            throw new AppException(ErrorCode.TOKEN_INVALID); // Lỗi token 
         } catch (Exception ex) { // Nếu refresh_token hết hạn hoặc đã bị hủy
             log.error("Refresh token failed on Keycloak: {}", ex.getMessage()); // Ghi log lỗi
             throw new AppException(ErrorCode.TOKEN_EXPIRED, "Refresh token Keycloak đã hết hạn hoặc không hợp lệ"); // Ném lỗi 401
@@ -282,12 +302,15 @@ public class KeycloakAdminService {
     public void logoutToken(String refreshToken) { // Hủy phiên đăng nhập trên Keycloak bằng refresh_token
         if (refreshToken == null || refreshToken.isBlank()) return; // Bỏ qua nếu không có refresh_token
         String logoutUrl = authServerUrl + "/realms/" + realm + "/protocol/openid-connect/logout"; // URL logout của Keycloak
-
+ 
+        //• Khởi tạo một đối tượng chứa các thông tin tiêu đề (Header) cho gói tin HTTP sắp gửi đi.
         HttpHeaders headers = new HttpHeaders(); // Tạo HTTP Headers
-        headers.setContentType(MediaType.APPLICATION_FORM_URLENCODED); // Định dạng form-urlencoded
+        headers.setContentType(MediaType.APPLICATION_FORM_URLENCODED);
+        // Gán kiểu nội dung (Content-Type) trong Header là application/x-www-form-urlencoded
+         //Chuẩn OIDC bắt buộc gửi dữ liệu đăng xuất qua POST dưới dạng form URL-encoded.
 
         MultiValueMap<String, String> map = new LinkedMultiValueMap<>(); // Tạo body form
-        map.add("client_id", clientId); // Client ID
+        map.add("client_id", clientId);// Thêm tham số client_id (lấy từ biến cấu hình, ví dụ iam-frontend) vào form để Keycloak biết ứng dụng nào đang gửi yêu cầu đăng xuất., 
         map.add("refresh_token", refreshToken); // Refresh token cần hủy
 
         HttpEntity<MultiValueMap<String, String>> request = new HttpEntity<>(map, headers); // Đóng gói request

@@ -148,16 +148,18 @@ public class UserController {
 
         return ApiResponse.ok(profile); // Trả về 1 đối tượng JSON profile chuẩn hóa gửi về frond end
     }
-
-    @GetMapping // API Admin: Xem danh sách người dùng (có tìm kiếm và phân trang)
+// ĐỀ 2 : XEM FULL DANH SÁCH USER ĐANG CÓ ( CÓ CẢ TÌM KIẾM VÀ PHÂN TRANG)
+    @GetMapping // API Admin: Xem danh sách người dùng tất cả người dùng luôn (có tìm kiếm và phân trang)
     @PreAuthorize("hasPermission('USER', 'READ')") // Bắt buộc có quyền USER:READ hoặc SYSTEM_ADMIN
     @Operation(summary = "Xem danh sách người dùng (hỗ trợ tìm kiếm theo từ khóa và phân trang)")
     public ApiResponse<PageResponse<UserResponse>> getUsers(
-            @RequestParam(required = false) String keyword, // Từ khóa tìm kiếm
-            @PageableDefault(size = 10) Pageable pageable) { // Phân trang mặc định 10 dòng/trang
+            @RequestParam(required = false) String keyword, //Báo cho Spring Boot biết hãy lấy giá trị của tham số có tên keyword từ URL , (ví dụ: /api/users?keyword=nguyen).
+            @PageableDefault(size = 10) Pageable pageable) { ///Dùng để xử lý phân trang (Pagination) và sắp xếp (Sorting) dữ liệu tự động trong Spring Data JPA.
         return ApiResponse.ok(userService.getUsers(keyword, pageable)); // Gọi Service lấy danh sách
-    }
+    }  // lấy đối tượng userRespond ở tầng service , bộc trong apiRespond --> thư việc jackson tự động dịch đôí tượng java thành chuỗi JSON gửi về cho Frondent
 
+
+// ĐỀ 2 : XEM CHI TIẾT NGƯỜI DÙNG 1 NGƯỜI THEO ID 
     @GetMapping("/{id}") // API Admin: Xem chi tiết 1 người dùng theo ID
     @PreAuthorize("hasPermission('USER', 'READ')") // Kiểm tra quyền USER:READ
     @Operation(summary = "Xem thông tin chi tiết của người dùng")
@@ -165,6 +167,7 @@ public class UserController {
         return ApiResponse.ok(userService.getUserById(id)); // Gọi Service lấy chi tiết user
     }
 
+// ĐỀ 2 : TẠO NGƯỜI DÙNG MỚI 
     @PostMapping // API Admin: Tạo mới người dùng (tự động đồng bộ Keycloak nếu bật)
     @PreAuthorize("hasPermission('USER', 'CREATE')") // Kiểm tra quyền USER:CREATE
     @Operation(summary = "Tạo mới người dùng (Tự động đồng bộ sang Keycloak nếu bật Keycloak)")
@@ -181,6 +184,8 @@ public class UserController {
         return ApiResponse.ok("Cập nhật thông tin thành công", userService.updateUser(id, request)); // Gọi Service cập nhật
     }
 
+
+// ĐỀ 2 : XÓA MỀM NGƯỜI DÙNG 
     @DeleteMapping("/{id}") // API Admin: Xóa mềm người dùng (deleted = 1)
     @PreAuthorize("hasPermission('USER', 'DELETE')") // Kiểm tra quyền USER:DELETE
     @Operation(summary = "Xóa mềm người dùng (Sử dụng trường deleted)")
@@ -189,16 +194,17 @@ public class UserController {
         return ApiResponse.ok("Xóa mềm người dùng thành công", null); // Trả về kết quả
     }
 
+    // ĐỀ 2 : KHÓA / MỞ KHÓA NGƯỜI DÙNG 
     @PatchMapping("/{id}/lock") // API Admin: Khóa/Mở khóa user qua query param ?locked=true/false
     @PreAuthorize("hasPermission('USER', 'LOCK')") // Kiểm tra quyền USER:LOCK
     @Operation(summary = "Khóa hoặc Mở khóa tài khoản người dùng (Đồng bộ sang Keycloak)")
     public ApiResponse<UserResponse> lockUser(
-            @PathVariable Long id, // ID user
-            @RequestParam boolean locked) { // Trạng thái khóa mong muốn
+            @PathVariable Long id, // ID user để admin biết đang muốn tác động lên user nào 
+            @RequestParam boolean locked) { // • Rút trích tham số truy vấn (Query Parameter) nằm phía sau dấu ? trên URL. xem khóa hay ko khóa
         String msg = locked ? "Khóa tài khoản thành công" : "Mở khóa tài khoản thành công"; // Thông báo tương ứng
         return ApiResponse.ok(msg, userService.lockUser(id, locked)); // Gọi Service khóa/mở khóa
     }
-
+// ĐỀ 2 : KHÓA HOẶC MỞ KHÓA NGƯỜI DÙNG NHƯNG DÙNG BODY JSON NHẬP ĐỂ TEST 
     @PutMapping("/{id}/status") // API Admin: Khóa/Mở khóa hỗ trợ body JSON { "locked": true } từ Frontend
     @PreAuthorize("hasPermission('USER', 'LOCK')") // Kiểm tra quyền USER:LOCK
     @Operation(summary = "Cập nhật trạng thái khóa/mở khóa cho Frontend")
@@ -208,22 +214,22 @@ public class UserController {
         boolean locked = body.containsKey("locked") ? Boolean.parseBoolean(body.get("locked").toString()) : false; // Lấy cờ locked
         return ApiResponse.ok("Cập nhật trạng thái thành công", userService.lockUser(id, locked)); // Gọi Service xử lý
     }
-
+//// ĐỀ 2 : RESET ĐẶT LẠI MẬT KHẨU ( ĐỔI MẬT KHẨU NGƯỜ DÙNG CỦA ADMIN)
     @PostMapping("/{id}/reset-password") // API Admin: Reset mật khẩu cho user
     @PreAuthorize("hasPermission('USER', 'RESET_PASSWORD')") // Kiểm tra quyền USER:RESET_PASSWORD
     @Operation(summary = "Reset mật khẩu cho người dùng (Đồng bộ sang Keycloak)")
     public ApiResponse<Void> resetPassword(
-            @PathVariable Long id, // ID user
+            @PathVariable Long id, // ID user để admin biết đó là user nào 
             @Valid @RequestBody ResetPasswordRequest request) { // Mật khẩu mới
         userService.resetPassword(id, request); // Gọi Service reset mật khẩu
         return ApiResponse.ok("Đặt lại mật khẩu thành công", null); // Trả về kết quả
     }
-
+//// ĐỀ 2 : CHỨC NĂNG GÁN VAI TRÒ CHO USER ( CHỈ ADMIN MỚI CÓ QUYỀN LÀM )
     @PostMapping("/{id}/roles") // API Admin: Gán vai trò cho user bằng danh sách roleCodes
     @PreAuthorize("hasPermission('USER', 'ASSIGN_ROLE')") // Kiểm tra quyền USER:ASSIGN_ROLE
     @Operation(summary = "Gán vai trò cho người dùng")
     public ApiResponse<UserResponse> assignRoles(
-            @PathVariable Long id, // ID user
+            @PathVariable Long id, // TÌM ID THEO URL để xác định thằng admin đang áp dụng lên user nào 
             @Valid @RequestBody AssignRolesRequest request) { // Danh sách mã vai trò
         return ApiResponse.ok("Gán vai trò cho người dùng thành công", userService.assignRoles(id, request)); // Gọi Service gán vai trò
     }

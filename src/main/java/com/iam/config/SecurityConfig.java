@@ -64,14 +64,15 @@ public class SecurityConfig {
                 );
 
         if ("keycloak".equalsIgnoreCase(idpProvider)) { // Nếu cấu hình đang bật chế độ Keycloak
-            // Cấu hình OAuth2 Resource Server để giải mã và xác thực JWT bằng Public Key của Keycloak
+            // kích hoạt cơ chế OAuth2 Resource Server trong Spring Security ,  tự động xác thực các request gửi lên bằng JWT
             http.oauth2ResourceServer(oauth2 -> oauth2.jwt(Customizer.withDefaults()));
             // Gắn UserExistenceFilter chạy ngay sau BearerTokenAuthenticationFilter để kiểm tra user có trong DB IAM không
             http.addFilterAfter(userExistenceFilter, BearerTokenAuthenticationFilter.class);
-            // Nhiệm vụ cốt lõi của nó là tự động đọc token từ header Authorization: Bearer ...,
+            //tự động đọc token từ http header có dạng :  Authorization: Bearer ...,
             // bọc chuỗi token thô vừa lấy được vào một đối tượng gọi là BearerTokenAuthenticationToken và chuyển giao cho AuthenticationManager xử lý.
-            // Spring tự động tải Public Key từ đường dẫn issuer-uri của Keycloak
-            // lưu kết quả vào SecurityContextHolder 
+            // Spring tự động tải Public Key từ đường dẫn issuer-uri của Keycloak ,
+            // kiểm tra chữ ký , token hết hạn chưa , ng phát hành iss có khớp issuer-uri k 
+            // nếu đúng tạo đối tượng jwtAuthenticationToken và lưu kết quả vào SecurityContextHolder 
 
         } else { // Nếu cấu hình đang bật chế độ Self-IDP
             // Gắn JwtAuthenticationFilter chạy trước UsernamePasswordAuthenticationFilter để giải mã JWT nội bộ

@@ -71,7 +71,7 @@ public class CustomPermissionEvaluator implements PermissionEvaluator {
             }
             for (Permission perm : role.getPermissions()) {
                 if (perm.getCode().equalsIgnoreCase(requiredPermission)) {
-                    return true; // Khớp mã quyền -> cho phép
+                    return true; // Khớp mã quyền -> cho phép , NẾU KO CÓ THÌ NÉM RETURN FALSE , TRONG GLOBAL EXCEPTION HANDLER
                 }
             }
         }
