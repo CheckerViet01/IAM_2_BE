@@ -1,32 +1,33 @@
-package com.iam.security;
+package com.iam.security; // Package chứa các thành phần bảo mật
 
-import com.iam.entity.User;
-import lombok.AllArgsConstructor;
-import lombok.Getter;
-import org.springframework.security.core.GrantedAuthority;
-import org.springframework.security.core.authority.SimpleGrantedAuthority;
-import org.springframework.security.core.userdetails.UserDetails;
+import com.iam.entity.User; // Entity người dùng
+import lombok.AllArgsConstructor; // Tạo constructor đầy đủ tham số
+import lombok.Getter; // Tạo các hàm getter
+import org.springframework.security.core.GrantedAuthority; // Quyền của Spring Security
+import org.springframework.security.core.authority.SimpleGrantedAuthority; // Implementation chuẩn của GrantedAuthority
+import org.springframework.security.core.userdetails.UserDetails; // Interface UserDetails chuẩn của Spring Security
 
-import java.util.Collection;
-import java.util.HashSet;
-import java.util.Set;
+import java.util.Collection; // Tập hợp
+import java.util.HashSet; // Tập hợp không trùng lặp
+import java.util.Set; // Interface Set
 
-@AllArgsConstructor
-@Getter
+@AllArgsConstructor // Constructor nhận user và authorities
+@Getter // Sinh getter
 public class CustomUserDetails implements UserDetails {
 
-    private final User user;
-    private final Collection<? extends GrantedAuthority> authorities;
+    private final User user; // Lưu giữ Entity User gốc để lấy id, email, fullName... khi cần
+    private final Collection<? extends GrantedAuthority> authorities; // Tập hợp toàn bộ Role và Permission của User
 
+    // Hàm tĩnh chuyển đổi từ Entity User sang CustomUserDetails
     public static CustomUserDetails build(User user) {
-        Set<GrantedAuthority> authorities = new HashSet<>();
+        Set<GrantedAuthority> authorities = new HashSet<>(); // Khởi tạo tập quyền
 
-        if (user.getRoles() != null) {
+        if (user.getRoles() != null) { // Duyệt qua từng vai trò của User
             user.getRoles().forEach(role -> {
-                // Role authority, e.g., ROLE_USER_MANAGER
+                // Thêm quyền dạng Role (ví dụ: ROLE_USER_MANAGER)
                 authorities.add(new SimpleGrantedAuthority("ROLE_" + role.getCode()));
 
-                // Permission authorities, e.g., USER:READ, USER:CREATE
+                // Thêm từng Permission chi tiết thuộc Role đó (ví dụ: USER:READ, USER:CREATE)
                 if (role.getPermissions() != null) {
                     role.getPermissions().forEach(permission ->
                             authorities.add(new SimpleGrantedAuthority(permission.getCode()))
@@ -35,48 +36,48 @@ public class CustomUserDetails implements UserDetails {
             });
         }
 
-        return new CustomUserDetails(user, authorities);
+        return new CustomUserDetails(user, authorities); // Trả về đối tượng CustomUserDetails hoàn chỉnh
     }
 
-    public Long getId() {
+    public Long getId() { // Lấy ID user
         return user.getId();
     }
 
-    public String getEmail() {
+    public String getEmail() { // Lấy Email user
         return user.getEmail();
     }
 
-    @Override
+    @Override // Trả về danh sách quyền cho Spring Security kiểm tra
     public Collection<? extends GrantedAuthority> getAuthorities() {
         return authorities;
     }
 
-    @Override
+    @Override // Trả về chuỗi mật khẩu đã băm BCrypt để AuthenticationManager đối chiếu
     public String getPassword() {
         return user.getPasswordHash();
     }
 
-    @Override
+    @Override // Trả về tên đăng nhập
     public String getUsername() {
         return user.getUsername();
     }
 
-    @Override
+    @Override // Tài khoản không bao giờ hết hạn
     public boolean isAccountNonExpired() {
         return true;
     }
 
-    @Override
+    @Override // Tài khoản chưa bị khóa nếu locked == false
     public boolean isAccountNonLocked() {
         return !user.isLocked();
     }
 
-    @Override
+    @Override // Mật khẩu không hết hạn
     public boolean isCredentialsNonExpired() {
         return true;
     }
 
-    @Override
+    @Override // Tài khoản hợp lệ nếu đang kích hoạt (enabled) và chưa bị xóa mềm (!deleted)
     public boolean isEnabled() {
         return user.isEnabled() && !user.isDeleted();
     }
